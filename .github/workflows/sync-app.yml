@@ -1,0 +1,39 @@
+name: Sync App.jsx
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: 'Direct download URL for App.jsx'
+        required: true
+      gif_mining_url:
+        description: 'URL for miner-mining.gif (optional)'
+        required: false
+      gif_active_url:
+        description: 'URL for miner-active.gif (optional)'
+        required: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download App.jsx
+        run: |
+          curl -fsSL "${{ github.event.inputs.app_url }}" -o adnex/frontend/src/App.jsx
+          wc -c adnex/frontend/src/App.jsx
+      - name: Download GIFs
+        if: ${{ github.event.inputs.gif_mining_url != '' }}
+        run: |
+          mkdir -p adnex/frontend/public
+          curl -fsSL "${{ github.event.inputs.gif_mining_url }}" -o adnex/frontend/public/miner-mining.gif
+          if [ -n "${{ github.event.inputs.gif_active_url }}" ]; then
+            curl -fsSL "${{ github.event.inputs.gif_active_url }}" -o adnex/frontend/public/miner-active.gif
+          fi
+          ls -la adnex/frontend/public/
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add adnex/frontend/src/App.jsx adnex/frontend/public || true
+          git diff --staged --quiet && echo "No changes" && exit 0
+          git commit -m "frontend: miners UI + GIF animations"
+          git push
